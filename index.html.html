@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>초간편 QR 코드 생성기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode.js (정적 QR 코드 생성 라이브러리) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* 커스텀 슬라이더 스타일링 */
+        input[type="range"]::-webkit-slider-thumb {
+            background: #4f46e5;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- 헤더 -->
+    <header class="bg-white border-b border-slate-100 sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl">
+                    <i data-lucide="qr-code" class="w-6 h-6"></i>
+                </div>
+                <span class="font-extrabold text-xl tracking-tight text-indigo-900">QR Linker</span>
+            </div>
+            <div class="text-xs text-slate-500 font-medium bg-slate-100 px-3 py-1.5 rounded-full">
+                무료 및 무제한 생성
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+            
+            <!-- 입력 및 설정 영역 (왼쪽) -->
+            <div class="md:col-span-7 space-y-6">
+                <!-- 1단계: URL 입력 -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="flex items-center space-x-2 text-indigo-900 font-bold">
+                        <span class="bg-indigo-100 text-indigo-600 w-6 h-6 rounded-full flex items-center justify-center text-sm">1</span>
+                        <h2>대상 URL 입력</h2>
+                    </div>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="link" class="w-5 h-5"></i>
+                        </div>
+                        <input type="url" id="urlInput" 
+                            class="block w-full pl-10 pr-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm placeholder-slate-400"
+                            placeholder="예: https://example.com" 
+                            value="">
+                    </div>
+                    <p id="urlError" class="text-xs text-red-500 hidden">올바른 URL 형식을 입력해주세요 (예: https://...)</p>
+                </div>
+
+                <!-- 2단계: 디자인 커스텀 -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-6">
+                    <div class="flex items-center space-x-2 text-indigo-900 font-bold">
+                        <span class="bg-indigo-100 text-indigo-600 w-6 h-6 rounded-full flex items-center justify-center text-sm">2</span>
+                        <h2>디자인 설정 (선택사항)</h2>
+                    </div>
+
+                    <!-- 색상 설정 -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-2">QR 코드 색상 (전경)</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="color" id="fgColor" value="#000000" class="w-10 h-10 rounded border border-slate-200 cursor-pointer">
+                                <span id="fgColorText" class="text-xs font-mono text-slate-600">#000000</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-2">배경 색상</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="color" id="bgColor" value="#ffffff" class="w-10 h-10 rounded border border-slate-200 cursor-pointer">
+                                <span id="bgColorText" class="text-xs font-mono text-slate-600">#FFFFFF</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 크기 조절 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-xs font-semibold text-slate-500">QR 해상도 크기</label>
+                            <span id="sizeValue" class="text-xs font-bold text-indigo-600">300 x 300 px</span>
+                        </div>
+                        <input type="range" id="qrSize" min="150" max="600" step="50" value="300" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- 로고 추가 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-2">중앙 로고 아이콘 추가</label>
+                        <div class="flex items-center space-x-4">
+                            <label class="flex items-center justify-center px-4 py-2 border border-slate-200 rounded-xl shadow-sm text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 cursor-pointer transition">
+                                <i data-lucide="image" class="w-4 h-4 mr-2 text-slate-500"></i>
+                                이미지 업로드
+                                <input type="file" id="logoUpload" accept="image/*" class="hidden">
+                            </label>
+                            <button id="clearLogoBtn" class="hidden text-xs text-red-500 hover:text-red-700 font-medium flex items-center">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1"></i> 로고 삭제
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5">정사각형 비율의 투명 배경(PNG) 이미지를 권장합니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 결과 출력 및 다운로드 영역 (오른쪽) -->
+            <div class="md:col-span-5">
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-between min-h-[420px] sticky top-24">
+                    <h3 class="text-sm font-bold text-slate-500 text-center w-full pb-4 border-b border-slate-50">QR 코드 미리보기</h3>
+                    
+                    <!-- QR 코드 출력 컨테이너 -->
+                    <div class="my-6 flex items-center justify-center relative bg-white p-4 rounded-xl shadow-inner border border-slate-100" id="qrWrapper">
+                        <!-- 실제 QR 코드가 렌더링될 곳 -->
+                        <div id="qrcode"></div>
+                        <!-- 로고가 오버레이될 이미지 태그 -->
+                        <img id="logoOverlay" class="absolute w-12 h-12 rounded-lg bg-white p-1 shadow-md hidden" src="" alt="QR Logo">
+                    </div>
+
+                    <div class="w-full space-y-3">
+                        <!-- 안내 메시지 -->
+                        <div id="statusMessage" class="text-xs text-center text-slate-400 py-1">
+                            상단의 URL을 입력하시면 실시간으로 반영됩니다.
+                        </div>
+
+                        <!-- 다운로드 버튼 그룹 -->
+                        <button id="downloadBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-indigo-100 hover:shadow-xl transition flex items-center justify-center space-x-2">
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            <span>고화질 이미지로 저장</span>
+                        </button>
+
+                        <button id="copyBtn" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition flex items-center justify-center space-x-2 text-sm">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            <span>클립보드에 복사</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 알림 메시지 토스트 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 flex items-center space-x-2 z-50">
+        <i data-lucide="check-circle" class="w-4 h-4 text-green-400"></i>
+        <span id="toastText">성공 메시지</span>
+    </div>
+
+    <!-- 푸터 -->
+    <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+        <div class="max-w-4xl mx-auto px-4 text-center text-xs text-slate-400 space-y-2">
+            <p>© 2026 QR Linker. 개인 정보를 저장하지 않으며 안전하게 브라우저 내에서 변환됩니다.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Lucide 아이콘 초기화
+        lucide.createIcons();
+
+        // DOM 요소 가져오기
+        const urlInput = document.getElementById('urlInput');
+        const urlError = document.getElementById('urlError');
+        const fgColor = document.getElementById('fgColor');
+        const bgColor = document.getElementById('bgColor');
+        const fgColorText = document.getElementById('fgColorText');
+        const bgColorText = document.getElementById('bgColorText');
+        const qrSize = document.getElementById('qrSize');
+        const sizeValue = document.getElementById('sizeValue');
+        const logoUpload = document.getElementById('logoUpload');
+        const logoOverlay = document.getElementById('logoOverlay');
+        const clearLogoBtn = document.getElementById('clearLogoBtn');
+        const qrcodeContainer = document.getElementById('qrcode');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const toast = document.getElementById('toast');
+        const toastText = document.getElementById('toastText');
+
+        let qrcodeInstance = null;
+        let uploadedLogoSrc = null;
+
+        // 토스트 알림 기능
+        function showToast(message, type = 'success') {
+            toastText.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                toast.classList.remove('opacity-100');
+            }, 2500);
+        }
+
+        // URL 유효성 검사 규칙
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // QR 코드 생성 함수
+        function generateQRCode() {
+            const url = urlInput.value.trim();
+            
+            // 입력창 비었을 때 처리
+            if (!url || url === 'https://' || url === 'http://') {
+                qrcodeContainer.innerHTML = `<div class="text-slate-300 flex flex-col items-center"><i data-lucide="link-2" class="w-12 h-12 mb-2"></i><span class="text-xs">URL을 입력해주세요</span></div>`;
+                lucide.createIcons();
+                logoOverlay.classList.add('hidden');
+                return;
+            }
+
+            // URL 유효성 체크 및 실시간 경고 표시
+            if (!isValidUrl(url)) {
+                urlError.classList.remove('hidden');
+            } else {
+                urlError.classList.add('hidden');
+            }
+
+            // 기존 QR코드 제거
+            qrcodeContainer.innerHTML = '';
+
+            const size = parseInt(qrSize.value);
+
+            // qrcode.js 인스턴스 생성
+            qrcodeInstance = new QRCode(qrcodeContainer, {
+                text: url,
+                width: size,
+                height: size,
+                colorDark: fgColor.value,
+                colorLight: bgColor.value,
+                correctLevel: QRCode.CorrectLevel.H // 로고 손상을 메우기 위해 오류 복원 복잡도 최대 높임(High)
+            });
+
+            // 생성 완료 시점 감지하여 디자인 다듬기
+            setTimeout(() => {
+                const qrImg = qrcodeContainer.querySelector('img');
+                if (qrImg) {
+                    qrImg.classList.add('max-w-full', 'h-auto', 'mx-auto', 'rounded-lg');
+                    
+                    // 로고 오버레이 크기 및 위치 조정
+                    if (uploadedLogoSrc) {
+                        logoOverlay.src = uploadedLogoSrc;
+                        logoOverlay.classList.remove('hidden');
+                        
+                        // QR 이미지 실제 크기에 맞춰 로고 중앙 고정 및 최적화 크기 계산 (전체 대비 약 18%)
+                        const overlaySize = Math.max(32, Math.floor(qrImg.clientWidth * 0.18));
+                        logoOverlay.style.width = `${overlaySize}px`;
+                        logoOverlay.style.height = `${overlaySize}px`;
+                        logoOverlay.style.backgroundColor = bgColor.value; // 배경색에 맞춤
+                    } else {
+                        logoOverlay.classList.add('hidden');
+                    }
+                }
+            }, 50);
+        }
+
+        // 색상 텍스트 실시간 반영
+        fgColor.addEventListener('input', (e) => {
+            fgColorText.textContent = e.target.value.toUpperCase();
+            generateQRCode();
+        });
+
+        bgColor.addEventListener('input', (e) => {
+            bgColorText.textContent = e.target.value.toUpperCase();
+            generateQRCode();
+        });
+
+        // 해상도 크기 조정 이벤트
+        qrSize.addEventListener('input', (e) => {
+            sizeValue.textContent = `${e.target.value} x ${e.target.value} px`;
+            generateQRCode();
+        });
+
+        // 로고 파일 업로드 처리
+        logoUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    uploadedLogoSrc = event.target.result;
+                    clearLogoBtn.classList.remove('hidden');
+                    generateQRCode();
+                    showToast('로고 이미지가 업로드 되었습니다.');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 로고 삭제 처리
+        clearLogoBtn.addEventListener('click', () => {
+            uploadedLogoSrc = null;
+            logoUpload.value = '';
+            logoOverlay.classList.add('hidden');
+            clearLogoBtn.classList.add('hidden');
+            generateQRCode();
+            showToast('로고가 삭제되었습니다.');
+        });
+
+        // 키보드 실시간 입력 리스너
+        urlInput.addEventListener('input', generateQRCode);
+
+        // QR 코드를 캔버스에 그려서 최종 병합 이미지 추출하는 헬퍼 함수 (고해상도 다운로드용)
+        function getMergedQRCodeCanvas(callback) {
+            const qrImg = qrcodeContainer.querySelector('img');
+            if (!qrImg) {
+                showToast('먼저 올바른 URL을 입력해주세요.', 'error');
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            const size = parseInt(qrSize.value);
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const img = new Image();
+            img.onload = function() {
+                // 1. QR 이미지 그리기
+                ctx.drawImage(img, 0, 0, size, size);
+
+                // 2. 로고가 있다면 중앙에 합성
+                if (uploadedLogoSrc) {
+                    const logoImg = new Image();
+                    logoImg.onload = function() {
+                        const logoSize = Math.floor(size * 0.18); // QR 코드 기준 18% 비율
+                        const logoX = (size - logoSize) / 2;
+                        const logoY = (size - logoSize) / 2;
+                        const padding = Math.floor(logoSize * 0.1);
+
+                        // 로고 바깥쪽 흰색/배경색 둥근 테두리 상자 그리기
+                        ctx.fillStyle = bgColor.value;
+                        ctx.beginPath();
+                        ctx.roundRect(logoX - padding, logoY - padding, logoSize + (padding * 2), logoSize + (padding * 2), Math.floor(logoSize * 0.2));
+                        ctx.fill();
+
+                        // 로고 이미지 그리기
+                        ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+                        callback(canvas);
+                    };
+                    logoImg.src = uploadedLogoSrc;
+                } else {
+                    callback(canvas);
+                }
+            };
+            img.src = qrImg.src;
+        }
+
+        // 다운로드 버튼 액션
+        downloadBtn.addEventListener('click', () => {
+            getMergedQRCodeCanvas((canvas) => {
+                try {
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    
+                    // 파일명 도메인 기반으로 세련되게 추출
+                    let filename = 'qrcode.png';
+                    try {
+                        const parsedUrl = new URL(urlInput.value);
+                        filename = `qr_${parsedUrl.hostname.replace('www.', '')}.png`;
+                    } catch (_) {}
+
+                    link.download = filename;
+                    link.href = dataUrl;
+                    link.click();
+                    showToast('QR 코드가 성공적으로 다운로드되었습니다!');
+                } catch (e) {
+                    showToast('다운로드 처리 중 오류가 발생했습니다.', 'error');
+                }
+            });
+        });
+
+        // 클립보드 복사 액션
+        copyBtn.addEventListener('click', () => {
+            getMergedQRCodeCanvas((canvas) => {
+                try {
+                    canvas.toBlob((blob) => {
+                        const item = new ClipboardItem({ "image/png": blob });
+                        navigator.clipboard.write([item]).then(() => {
+                            showToast('이미지가 클립보드에 복사되었습니다! 메신저 등에 붙여넣기 해보세요.');
+                        }).catch(() => {
+                            // clipboard.write 미지원 브라우저 대응 Fallback
+                            const dataUrl = canvas.toDataURL('image/png');
+                            const tempInput = document.createElement('input');
+                            tempInput.value = dataUrl;
+                            document.body.appendChild(tempInput);
+                            tempInput.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(tempInput);
+                            showToast('브라우저 보안으로 인해 이미지 대신 데이터 URL이 복사되었습니다.');
+                        });
+                    });
+                } catch (e) {
+                    showToast('복사에 실패했습니다. 마우스 우클릭으로 이미지를 저장해 주세요.', 'error');
+                }
+            });
+        });
+
+        // 초기 QR코드 로딩
+        generateQRCode();
+    </script>
+</body>
+</html>
